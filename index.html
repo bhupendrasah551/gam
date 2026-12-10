@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0e16" />
+  <title>Shadow Chase: The Lost Kingdom</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <div id="app" class="app-root">
+    <!-- Fullscreen 3D Canvas -->
+    <canvas id="gameCanvas" aria-label="Shadow Chase 3D Viewport"></canvas>
+
+    <!-- Screen Flash / Speed / Damage Vignette Overlay -->
+    <div id="fxOverlay" class="fx-overlay" aria-hidden="true"></div>
+
+    <!-- Opening Story / Transition Banner -->
+    <div id="storyBanner" class="story-banner hidden" aria-live="polite">
+      <div class="story-badge">ANCIENT AWAKENING</div>
+      <h2 id="storyTitle">The Relic Has Been Taken</h2>
+      <p id="storySubtitle">The Shadow Guardian awakens — run for your life!</p>
+    </div>
+
+    <!-- Biome Transition Toast -->
+    <div id="biomeToast" class="biome-toast hidden" aria-live="polite">
+      <span id="biomeDifficultyTag" class="biome-tag">STAGE 1</span>
+      <h3 id="biomeToastName">Ancient Temple</h3>
+      <p id="biomeToastDesc">Carved stone ruins &amp; broken timber bridges</p>
+    </div>
+
+    <!-- Generic Toast Notification -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- ==================== IN-GAME HUD ==================== -->
+    <div id="hudScreen" class="screen hud-screen hidden">
+      <div class="hud-top">
+        <div class="hud-stats-left">
+          <div class="hud-pill hud-dist-pill">
+            <span class="hud-label">DISTANCE</span>
+            <strong id="hudDistance">0 m</strong>
+          </div>
+          <div class="hud-pill hud-score-pill">
+            <span class="hud-label">SCORE</span>
+            <strong id="hudScore">0</strong>
+          </div>
+        </div>
+
+        <div class="hud-stats-right">
+          <div class="hud-pill currency-pill">
+            <span class="icon-coin" aria-hidden="true"></span>
+            <strong id="hudCoins">0</strong>
+          </div>
+          <span id="hudDiamonds" class="hidden">0</span>
+          <span id="hudSpeed" class="hidden">14 m/s</span>
+          <span id="hudBiomeName" class="hidden">Temple</span>
+          <span id="hudStageName" class="hidden">Beginner</span>
+          <button id="btnPause" class="icon-btn hud-pause-btn" type="button" title="Pause (Esc)" aria-label="Pause Game">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+              <rect x="6" y="5" width="4" height="14" rx="1"></rect>
+              <rect x="14" y="5" width="4" height="14" rx="1"></rect>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mode Specific Strip (Time Challenge / Mission / Exploration) -->
+      <div id="hudModeStrip" class="hud-mode-strip hidden">
+        <span id="hudModeLabel">MODE</span>
+        <strong id="hudModeValue">--</strong>
+      </div>
+
+      <!-- Turn Hint & Guardian Threat Indicator -->
+      <div id="turnPrompt" class="turn-prompt hidden">TURN!</div>
+      <div id="guardianWarning" class="guardian-warning hidden">
+        <span class="pulse-dot"></span> GUARDIAN CLOSING IN!
+      </div>
+
+      <!-- Active Power-ups -->
+      <div id="activePowerups" class="hud-powerups"></div>
+
+      <!-- Bottom HUD: Special Ability + Mobile Quick Controls -->
+      <div class="hud-bottom">
+        <div class="hud-controls-hint pc-only">
+          <span><kbd>A</kbd>/<kbd>D</kbd> Lane &amp; Turn</span>
+          <span><kbd>W</kbd>/<kbd>Space</kbd> Jump</span>
+          <span><kbd>S</kbd> Slide</span>
+          <span><kbd>Shift</kbd> Ability</span>
+        </div>
+
+        <button id="btnAbility" class="ability-btn" type="button" title="Activate Special Ability (Shift / Double Tap)">
+          <div class="ability-ring" id="abilityRing"></div>
+          <div class="ability-inner">
+            <span id="abilityReadyLabel">ABILITY</span>
+            <strong id="abilityPct">0%</strong>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== MAIN MENU ==================== -->
+    <div id="mainMenuScreen" class="screen menu-screen">
+      <header class="topbar glass">
+        <div class="player-badge">
+          <div class="level-crest" id="menuPlayerLevel">1</div>
+          <div class="player-meta">
+            <div class="player-title-row">
+              <strong id="menuPlayerRank">Novice Runner</strong>
+              <span id="menuXpLabel" class="muted">0 / 400 XP</span>
+            </div>
+            <div class="xp-bar"><div id="menuXpFill" class="xp-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="currency-bar">
+          <div class="currency-chip" title="Coins">
+            <span class="icon-coin"></span>
+            <strong id="menuCoins">0</strong>
+          </div>
+          <div class="currency-chip" title="Diamonds">
+            <span class="icon-diamond"></span>
+            <strong id="menuDiamonds">0</strong>
+          </div>
+          <span id="menuArtifacts" class="hidden">0</span>
+          <button id="btnOpenDaily" class="chip-action-btn" type="button">
+            Daily <span id="dailyBadgeDot" class="notif-dot hidden"></span>
+          </button>
+          <button id="btnOpenSettings" class="icon-btn" type="button" title="Settings" aria-label="Settings">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="menu-hero-grid">
+        <div class="hero-brand-col">
+          <div class="kingdom-tag">THE LOST KINGDOM</div>
+          <h1 class="game-title">SHADOW <span>CHASE</span></h1>
+          <p class="hero-story">Grab the relic. Outrun the Shadow Guardian.</p>
+
+          <div class="glass mode-card simple-mode-card">
+            <div class="mode-row">
+              <select id="selectGameMode" aria-label="Game Mode">
+                <option value="classic">Classic Run</option>
+                <option value="time">Time Rush (90s)</option>
+                <option value="mission">Mission Run</option>
+                <option value="survival">Survival</option>
+                <option value="exploration">Exploration</option>
+              </select>
+              <select id="selectStartBiome" aria-label="Starting Realm"></select>
+            </div>
+            <p id="modeDescText" class="mode-desc hidden"></p>
+          </div>
+
+          <div class="hero-cta-row">
+            <button id="btnPlay" class="btn-primary btn-play" type="button">
+              <span>PLAY</span>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>
+            </button>
+            <button id="btnOpenCharacters" class="btn-secondary" type="button">
+              <strong id="menuSelectedCharName">Alex Morgan</strong>
+              <small>Characters</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-turntable-hint">
+          <span>Drag to rotate</span>
+        </div>
+      </div>
+
+      <nav class="bottom-nav glass" style="grid-template-columns: repeat(4, 1fr);" aria-label="Main Menu Navigation">
+        <button id="navCharacters" class="nav-btn" type="button">
+          <span class="nav-ico">👤</span>
+          <span>Characters</span>
+        </button>
+        <button id="navStore" class="nav-btn" type="button">
+          <span class="nav-ico">🛒</span>
+          <span>Store</span>
+        </button>
+        <button id="navMissions" class="nav-btn" type="button">
+          <span class="nav-ico">🎯</span>
+          <span>Missions</span>
+        </button>
+        <button id="navLeaderboard" class="nav-btn" type="button">
+          <span class="nav-ico">🏆</span>
+          <span>Ranks</span>
+        </button>
+        <button id="navAchievements" class="hidden" type="button"></button>
+      </nav>
+    </div>
+
+    <!-- ==================== CHARACTER SELECTION & CUSTOMIZATION ==================== -->
+    <div id="characterScreen" class="screen overlay-split hidden">
+      <div class="split-preview-area" id="charPreviewDragZone">
+        <div class="preview-header">
+          <button class="btn-back" data-back="menu" type="button">← Back</button>
+          <div class="anim-pills" role="group" aria-label="Preview Animation">
+            <button class="anim-pill active" data-anim="idle" type="button">Idle</button>
+            <button class="anim-pill" data-anim="run" type="button">Run</button>
+            <button class="anim-pill" data-anim="jump" type="button">Jump</button>
+            <button class="anim-pill" data-anim="slide" type="button">Slide</button>
+          </div>
+        </div>
+        <div class="preview-rotate-hint">Drag to rotate 360°</div>
+      </div>
+
+      <aside class="split-panel glass">
+        <div class="panel-tabs">
+          <button id="tabCharRoster" class="panel-tab active" type="button">Roster (8)</button>
+          <button id="tabCharCustomize" class="panel-tab" type="button">Customize</button>
+        </div>
+
+        <div id="charRosterPane" class="panel-body">
+          <div id="charGrid" class="char-grid"></div>
+          <div class="char-detail-card">
+            <div class="char-detail-top">
+              <div>
+                <h2 id="charDetailName">Alex Morgan</h2>
+                <span id="charDetailTitle" class="accent-text">The Adventurer</span>
+              </div>
+              <span id="charUnlockBadge" class="status-pill">UNLOCKED</span>
+            </div>
+            <p id="charDetailBio" class="char-bio"></p>
+            <div class="ability-box">
+              <strong id="charAbilityName">Adrenaline Dash</strong>
+              <p id="charAbilityDesc"></p>
+            </div>
+            <div class="char-action-row">
+              <button id="btnSelectOrUnlockChar" class="btn-primary full-w" type="button">Select Runner</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="charCustomizePane" class="panel-body hidden">
+          <div class="custom-section">
+            <label>Skin / Outfit Theme</label>
+            <div id="custSkinList" class="chip-grid"></div>
+          </div>
+          <div class="custom-section">
+            <label>Jacket</label>
+            <div id="custJacketList" class="chip-grid"></div>
+          </div>
+          <div class="custom-section">
+            <label>Trousers</label>
+            <div id="custTrouserList" class="chip-grid"></div>
+          </div>
+          <div class="custom-section">
+            <label>Shoes</label>
+            <div id="custShoeList" class="chip-grid"></div>
+          </div>
+          <div class="custom-section">
+            <label>Hair Style</label>
+            <div id="custHairList" class="chip-grid"></div>
+          </div>
+          <div class="custom-section">
+            <label>Accessory</label>
+            <div id="custAccList" class="chip-grid"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ==================== MODAL SCREENS (STORE / MISSIONS / ACHIEVEMENTS / LEADERBOARD / DAILY / SETTINGS) ==================== -->
+    <div id="modalBackdrop" class="screen modal-backdrop hidden">
+      <div class="modal-card glass">
+        <div class="modal-header">
+          <h2 id="modalTitle">Store</h2>
+          <div class="modal-header-right">
+            <div class="currency-chip small"><span class="icon-coin"></span><strong id="modalCoins">0</strong></div>
+            <div class="currency-chip small"><span class="icon-diamond"></span><strong id="modalDiamonds">0</strong></div>
+            <button id="btnCloseModal" class="icon-btn" type="button" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <div id="modalTabs" class="modal-tabs hidden"></div>
+        <div id="modalContent" class="modal-content"></div>
+      </div>
+    </div>
+
+    <!-- ==================== PAUSE MENU ==================== -->
+    <div id="pauseScreen" class="screen center-overlay hidden">
+      <div class="dialog-card glass">
+        <span class="dialog-tag">GAME PAUSED</span>
+        <h2>Catch Your Breath</h2>
+        <div class="dialog-stats">
+          <div><span>Distance</span><strong id="pauseDist">0 m</strong></div>
+          <div><span>Score</span><strong id="pauseScore">0</strong></div>
+          <div><span>Coins</span><strong id="pauseCoins">0</strong></div>
+        </div>
+        <div class="dialog-actions">
+          <button id="btnResume" class="btn-primary" type="button">Resume Run</button>
+          <button id="btnRestartFromPause" class="btn-secondary" type="button">Restart</button>
+          <button id="btnSettingsFromPause" class="btn-secondary" type="button">Settings</button>
+          <button id="btnMenuFromPause" class="btn-danger" type="button">Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== GAME OVER SCREEN ==================== -->
+    <div id="gameOverScreen" class="screen center-overlay hidden">
+      <div class="dialog-card glass gameover-card">
+        <span id="goReasonTag" class="dialog-tag danger">CAUGHT BY THE SHADOW</span>
+        <h2 id="goTitle">Run Ended</h2>
+
+        <div class="go-stats-grid">
+          <div class="go-stat"><label>Final Score</label><strong id="goScore">0</strong></div>
+          <div class="go-stat"><label>Distance</label><strong id="goDist">0 m</strong></div>
+          <div class="go-stat"><label>Best Distance</label><strong id="goBestDist">0 m</strong></div>
+          <div class="go-stat"><label>Coins Earned</label><strong id="goCoins">0</strong></div>
+        </div>
+
+        <div id="goRewardsBox" class="go-rewards"></div>
+        <div id="goMissionProgress" class="go-missions"></div>
+
+        <div class="dialog-actions">
+          <button id="btnRevive" class="btn-accent" type="button">
+            Revive (<span id="reviveCostLabel">1 Token</span>)
+          </button>
+          <button id="btnPlayAgain" class="btn-primary" type="button">Play Again</button>
+          <button id="btnMenuFromGO" class="btn-secondary" type="button">Main Menu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
